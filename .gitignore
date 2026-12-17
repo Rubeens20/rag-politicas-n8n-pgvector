@@ -1,0 +1,5 @@
+# Secretos y copias locales: nunca se suben
+.env
+.env.*
+!.env.example
+*.bak
