@@ -1,0 +1,57 @@
+# Entorno local del proyecto: n8n + PostgreSQL con pgvector + Ollama.
+# Requisitos: Docker Desktop y la red compartida (docker network create ai_network).
+# Copia .env.example a .env, rellena la contraseña y ejecuta: docker compose up -d
+# Después descarga el modelo de embeddings: docker exec ollama ollama pull embeddinggemma
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.46.6
+    container_name: n8n
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      GENERIC_TIMEZONE: "Europe/Madrid"
+      N8N_HOST: "localhost"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - ai_network
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18
+    container_name: postgres-vector
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      POSTGRES_DB: "${POSTGRES_DB}"
+    ports:
+      # Acceso desde DBeaver en el propio equipo: 127.0.0.1:5433
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - datos_pgvector:/var/lib/postgresql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - ai_network
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:0.31.1
+    container_name: ollama
+    environment:
+      OLLAMA_HOST: "0.0.0.0:11434"
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - ai_network
+
+volumes:
+  n8n_data:
+  datos_pgvector:
+  ollama_data:
+
+networks:
+  ai_network:
+    external: true

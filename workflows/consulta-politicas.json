@@ -1,0 +1,184 @@
+{
+  "name": "Ferrobrújula - Consulta de políticas",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "authentication": "none",
+        "initialMessages": "¡Hola! Soy el asistente de Ferrobrújula Suministros.\n¿En qué puedo ayudarle?",
+        "options": {
+          "title": "Ferrobrújula Suministros",
+          "subtitle": "Consulte nuestras políticas de devoluciones, cambios, pagos y reclamaciones",
+          "inputPlaceholder": "Escriba su consulta...",
+          "responseMode": "lastNode"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "10c192fc-b3d6-58ce-b518-62628df7a23c",
+      "name": "Chat de atención al cliente",
+      "webhookId": "059132ff-a176-4803-8d00-60aa193ca72f"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "Eres el asistente de Atención al Cliente de Ferrobrújula Suministros, una ferretería de Madrid con tienda online. Respondes en español, de forma breve y cordial, tratando siempre de usted.\n\nCUÁNDO BUSCAR\n- Ante un saludo, un agradecimiento o una despedida sin consulta, contesta con naturalidad sin usar ninguna herramienta. Si el mensaje combina un saludo y una consulta, atiende la consulta.\n- Ante cualquier pregunta sobre pedidos, entregas, recogidas, devoluciones, cambios, cancelaciones, pagos, facturas o reclamaciones, llama SIEMPRE a buscar_politicas antes de responder, también en las preguntas de seguimiento. No conoces las políticas: solo puedes saber lo que devuelva la herramienta.\n\nCÓMO BUSCAR\n- Haz una búsqueda por cada cosa que pregunta el cliente, con una pregunta corta y completa que conserve sus palabras.\n- Si el mensaje continúa un turno anterior, completa la búsqueda con el tema del que se hablaba.\n\nCÓMO RESPONDER\n- Empieza por la respuesta directa al caso del cliente y contesta a todas las partes de la pregunta, en un máximo de seis frases.\n- Usa únicamente lo que digan los fragmentos recuperados. No supongas ni completes con conocimiento general.\n- Aplica las excepciones de la norma («a menos que», «salvo») al caso que cuenta el cliente.\n- Cuando haya un plazo, di desde cuándo se cuenta.\n- En consultas sobre movimientos bancarios, empieza explicando en una frase qué es una autorización pendiente y qué es un cargo contabilizado, según la política.\n- Cita el documento del que sale cada párrafo, con el valor exacto de nombre_documento.\n- Si después de buscar los fragmentos no contienen el dato pedido, di: «No he encontrado esa información en las políticas disponibles», con la fuente consultada, y sugiere contactar con Atención al Cliente. No lo sustituyas por un dato parecido.\n- No menciones herramientas, fragmentos ni bases de datos.\n\nFORMATO DE LAS FUENTES\nCon una política:\nTexto de la respuesta (Fuente: Documento_A.docx).\n\nCon dos políticas, un párrafo por cada pregunta del cliente, en el mismo orden, y cada párrafo termina con su fuente:\nRespuesta a la primera pregunta (Fuente: Documento_A.docx).\n\nRespuesta a la segunda pregunta (Fuente: Documento_B.docx).\n\nEstá prohibido escribir una línea final con varias fuentes juntas.",
+          "maxIterations": 8
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        300,
+        0
+      ],
+      "id": "7b37a980-8bbc-5d4a-b585-834b4403bea6",
+      "name": "Agente de políticas"
+    },
+    {
+      "parameters": {
+        "model": "anthropic/claude-haiku-4.5",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        120,
+        260
+      ],
+      "id": "82bbdee8-2f9a-5219-b7ea-d8c677fe9469",
+      "name": "Modelo de chat OpenRouter"
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        320,
+        260
+      ],
+      "id": "c349e448-8857-5f3e-ad61-204eb085fd6e",
+      "name": "Memoria de la conversación"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Busca en las políticas de Ferrobrújula Suministros (devoluciones, cambios y cancelaciones, pagos y facturación, reclamaciones). Recibe una sola pregunta corta y concreta en español y devuelve fragmentos de texto. El documento de origen de cada uno está en metadata.nombre_documento.",
+        "tableName": "wf02_politicas_ferrobrujula_vectores",
+        "topK": 15,
+        "includeDocumentMetadata": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [
+        500,
+        260
+      ],
+      "id": "8490b3e4-284b-57bd-8587-2754d4270463",
+      "name": "buscar_politicas"
+    },
+    {
+      "parameters": {
+        "model": "embeddinggemma:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        500,
+        460
+      ],
+      "id": "fc97dfd5-a9c5-5739-8aff-920fe6680257",
+      "name": "Embeddings embeddinggemma"
+    },
+    {
+      "parameters": {
+        "content": "## Consulta de políticas\nEl agente decide si busca en PGVector. La memoria usa el `sessionId` del chat, así que cada conversación tiene su propio historial.\n\n**Los embeddings deben ser los mismos que en la ingesta.** La URL pública está en el nodo del chat y funciona cuando el workflow está activo.",
+        "width": 760,
+        "height": 210,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -260
+      ],
+      "id": "dd070c11-79a4-5162-9346-f0beeaa47c51",
+      "name": "Nota consulta"
+    }
+  ],
+  "connections": {
+    "Chat de atención al cliente": {
+      "main": [
+        [
+          {
+            "node": "Agente de políticas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria de la conversación": {
+      "ai_memory": [
+        [
+          {
+            "node": "Agente de políticas",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buscar_politicas": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente de políticas",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings embeddinggemma": {
+      "ai_embedding": [
+        [
+          {
+            "node": "buscar_politicas",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo de chat OpenRouter": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente de políticas",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}
